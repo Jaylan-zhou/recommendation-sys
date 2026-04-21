@@ -1,0 +1,14 @@
+[project]
+name = "rag-recommendation"
+version = "0.1.0"
+description = "RAG-based Personalized Job Recommendation System"
+requires-python = ">=3.9,<3.13"
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "psycopg2-binary>=2.9.9",
+    "sentence-transformers>=2.2.2",
+    "langchain-text-splitters>=0.0.1",
+    "python-multipart>=0.0.6",
+    "python-dotenv>=1.0.0",
+]

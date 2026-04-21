@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>岗位智能推荐系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 32px;
+        }
+        .upload-area {
+            background: #fff;
+            border: 2px dashed #d0d5dd;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            transition: border-color 0.2s;
+        }
+        .upload-area.dragover { border-color: #4f8ff7; }
+        .upload-area p { margin-bottom: 16px; color: #666; }
+        .upload-area input[type="file"] { display: none; }
+        .btn {
+            display: inline-block;
+            padding: 10px 32px;
+            background: #4f8ff7;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #3a7ae5; }
+        .btn:disabled { background: #b0c4de; cursor: not-allowed; }
+        .file-label {
+            display: inline-block;
+            padding: 10px 24px;
+            background: #f0f4ff;
+            color: #4f8ff7;
+            border: 1px solid #4f8ff7;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 16px;
+        }
+        .file-name { color: #333; font-size: 14px; margin-top: 8px; }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+        .loading.show { display: block; }
+        .spinner {
+            display: inline-block;
+            width: 32px; height: 32px;
+            border: 3px solid #e0e0e0;
+            border-top-color: #4f8ff7;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .results { margin-top: 32px; }
+        .results h2 { font-size: 18px; margin-bottom: 16px; }
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .job-name { font-size: 16px; font-weight: 600; }
+        .similarity {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .summary {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+        .content {
+            font-size: 14px;
+            color: #444;
+            line-height: 1.7;
+            background: #fafbfc;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 3px solid #4f8ff7;
+        }
+        .error {
+            background: #fff3f3;
+            color: #c62828;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>基于 RAG 的岗位智能推荐系统</h1>
+        <p class="subtitle">上传您的简历（TXT 格式），系统将为您推荐最匹配的岗位</p>
+
+        <div class="upload-area" id="uploadArea">
+            <p>请选择简历文件（仅支持 .txt 格式）</p>
+            <label class="file-label" for="resumeFile">选择文件</label>
+            <input type="file" id="resumeFile" accept=".txt">
+            <div class="file-name" id="fileName"></div>
+            <br>
+            <button class="btn" id="submitBtn" disabled onclick="submitResume()">推荐岗位</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 12px;">正在分析简历并匹配岗位...</p>
+        </div>
+
+        <div id="errorArea"></div>
+        <div class="results" id="resultsArea"></div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('resumeFile');
+        const uploadArea = document.getElementById('uploadArea');
+        const submitBtn = document.getElementById('submitBtn');
+        const fileNameEl = document.getElementById('fileName');
+
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                fileNameEl.textContent = '已选择：' + this.files[0].name;
+                submitBtn.disabled = false;
+            }
+        });
+
+        uploadArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', function() {
+            this.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                fileNameEl.textContent = '已选择：' + e.dataTransfer.files[0].name;
+                submitBtn.disabled = false;
+            }
+        });
+
+        async function submitResume() {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('resume', file);
+
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('resultsArea').innerHTML = '';
+            document.getElementById('errorArea').innerHTML = '';
+            submitBtn.disabled = true;
+
+            try {
+                const resp = await fetch('/api/recommend', { method: 'POST', body: formData });
+                const data = await resp.json();
+
+                if (!resp.ok) {
+                    throw new Error(data.detail || '请求失败');
+                }
+
+                renderResults(data);
+            } catch (err) {
+                document.getElementById('errorArea').innerHTML =
+                    '<div class="error">' + err.message + '</div>';
+            } finally {
+                document.getElementById('loading').classList.remove('show');
+                submitBtn.disabled = false;
+            }
+        }
+
+        function renderResults(data) {
+            const area = document.getElementById('resultsArea');
+            let html = `<h2>为您推荐 ${data.matches.length} 个岗位</h2>`;
+            html += `<p class="summary" style="margin-bottom:20px">简历预览：${escapeHtml(data.query_preview)}...</p>`;
+
+            data.matches.forEach((m, i) => {
+                const pct = (m.similarity * 100).toFixed(1);
+                html += `
+                <div class="card">
+                    <div class="card-header">
+                        <span class="job-name">${escapeHtml(m.job_name)}</span>
+                        <span class="similarity">相似度 ${pct}%</span>
+                    </div>
+                    <div class="summary">${escapeHtml(m.job_summary)}</div>
+                    <div class="content">${escapeHtml(m.content)}</div>
+                </div>`;
+            });
+
+            area.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const d = document.createElement('div');
+            d.textContent = text;
+            return d.innerHTML;
+        }
+    </script>
+</body>
+</html>

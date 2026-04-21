@@ -1,0 +1,24 @@
+个人简历
+
+姓名：王强
+求职意向：运维工程师
+
+教育背景：
+XX大学 计算机科学与技术专业 本科（2017-2021）
+
+工作经历：
+2021.06 - 至今  XX云计算技术有限公司 运维工程师
+- 负责公司线上 200+ 台 Linux 服务器的日常运维，包括 CentOS 和 Ubuntu 系统
+- 熟练使用 Shell 和 Python 编写自动化运维脚本，实现部署、监控、日志分析等流程自动化
+- 搭建并维护 Zabbix 监控系统，对服务器性能、网络、应用进行实时监控和告警
+- 管理 Nginx、Redis、MySQL、Kafka 等中间件的部署与调优
+- 参与容器化改造，使用 Docker 和 Kubernetes 部署微服务应用
+- 处理线上故障排查，熟悉 TCP/IP、HTTP 协议，能快速定位网络和应用问题
+
+技能：
+- 熟练掌握 Linux 系统管理和网络配置
+- 熟悉 Shell、Python 脚本编程
+- 熟悉 Nginx、Redis、MySQL、Kafka、Elasticsearch 等中间件
+- 熟悉 Docker、Kubernetes 容器技术
+- 熟悉 Zabbix、Prometheus 监控工具
+- 熟悉 CI/CD 流程，使用过 Jenkins、GitLab CI
