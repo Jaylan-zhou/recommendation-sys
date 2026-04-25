@@ -12,4 +12,5 @@ EMBEDDING_DIMENSIONS = 512
 CHUNK_SIZE = 300
 CHUNK_OVERLAP = 50
 SEED_COUNT = int(os.getenv("SEED_COUNT", "1000"))
+DOC_TOP_K = int(os.getenv("DOC_TOP_K", "20"))
 TOP_K = int(os.getenv("TOP_K", "10"))

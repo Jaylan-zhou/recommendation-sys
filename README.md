@@ -1,6 +1,6 @@
 # 基于RAG的个性化招聘岗位智能推荐系统
 
-本科毕业设计项目。用户上传简历（TXT），系统基于语义相似度推荐最匹配的岗位。
+本科毕业设计项目。用户上传简历（TXT/PDF），系统基于语义相似度推荐最匹配的岗位。
 
 ## 系统架构
 
@@ -21,7 +21,7 @@
 | 数据库 | PostgreSQL 16 + pgvector | 关系存储 + 向量检索 |
 | 嵌入模型 | BAAI/bge-small-zh-v1.5 | 512 维中文嵌入模型 |
 | 分片 | RecursiveCharacterTextSplitter | 递归字符分割，中文分隔符优先 |
-| 前端 | HTML + JavaScript | 单页面，无框架 |
+| 前端 | Vue 3 + Element Plus | 求职推荐网站 SPA |
 | 容器 | OrbStack (Docker) | 仅运行数据库 |
 | 包管理 | uv | Python 依赖管理 |
 
@@ -29,16 +29,22 @@
 
 ```
 ├── app/                          # FastAPI 应用
-│   ├── main.py                   # 入口：挂载路由 + 静态页面
+│   ├── main.py                   # 入口：挂载路由 + 提供前端构建产物
 │   ├── config.py                 # 配置常量（DB URL、模型名、分片参数）
 │   ├── database.py               # DB 连接、插入、余弦相似度检索
 │   ├── embedding.py              # 嵌入模型惰性加载 + 编码
 │   ├── models.py                 # Pydantic 请求/响应模型
-│   ├── routers/
-│   │   ├── recommend.py          # POST /api/recommend
-│   │   └── health.py             # GET /api/health
-│   └── static/
-│       └── index.html            # 前端页面
+│   └── routers/
+│       ├── recommend.py          # POST /api/recommend（支持 TXT/PDF）
+│       └── health.py             # GET /api/health
+├── frontend/                     # Vue 3 前端
+│   ├── src/
+│   │   ├── App.vue               # 根组件
+│   │   ├── main.js               # Vue 引导
+│   │   ├── api/recommend.js      # axios 请求封装
+│   │   └── components/           # Vue 组件
+│   ├── vite.config.js            # Vite 配置（/api 代理）
+│   └── package.json
 ├── scripts/
 │   ├── clean_data.py             # 原始CSV → 结构化JSON
 │   └── seed_data.py              # JSON → 分片 → 向量化 → 写入PG
@@ -50,7 +56,8 @@
 │       ├── resume_data_analyst.txt
 │       └── resume_ops_engineer.txt
 ├── docs/
-│   └── 数据清洗过程记录.md        # 清洗过程文档（含MVP计划）
+│   ├── 数据清洗过程记录.md        # 清洗过程文档（含MVP计划）
+│   └── 后端系统设计文档.md        # 后端设计文档（含Mermaid图）
 ├── docker-compose.yml            # PostgreSQL + pgvector
 ├── pyproject.toml                # uv 项目配置 + 依赖
 ├── .env                          # 环境变量
@@ -62,6 +69,7 @@
 ### 前置条件
 
 - Python 3.9+
+- Node.js 18+
 - [uv](https://docs.astral.sh/uv/) 包管理器
 - Docker 运行时（OrbStack / Docker Desktop）
 - HuggingFace 镜像（国内网络需设置 `HF_ENDPOINT=https://hf-mirror.com`）
@@ -103,9 +111,26 @@ SEED_COUNT=2000 HF_ENDPOINT=https://hf-mirror.com uv run python scripts/seed_dat
 
 ### 4. 启动服务
 
+**开发模式（前后端分离）：**
+
 ```bash
+# 终端1：启动后端
 HF_ENDPOINT=https://hf-mirror.com uv run uvicorn app.main:app --reload --port 8000
+
+# 终端2：启动前端
+cd frontend && npm run dev
 ```
+
+浏览器访问 `http://localhost:5173`
+
+**生产模式（单进程）：**
+
+```bash
+cd frontend && npm run build
+HF_ENDPOINT=https://hf-mirror.com uv run uvicorn app.main:app --port 8000
+```
+
+浏览器访问 `http://localhost:8000`
 
 ### 5. 访问
 
@@ -131,9 +156,9 @@ curl -X POST http://localhost:8000/api/recommend \
 
 ### POST /api/recommend
 
-上传 TXT 简历，返回 Top-K 匹配岗位。
+上传 TXT/PDF 简历，返回 Top-K 匹配岗位。
 
-**请求**：`multipart/form-data`，字段 `resume` 为 .txt 文件
+**请求**：`multipart/form-data`，字段 `resume` 为 .txt 或 .pdf 文件
 
 **响应示例**：
 

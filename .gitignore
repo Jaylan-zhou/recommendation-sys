@@ -7,3 +7,5 @@ data/cleaned_jobs.json
 *.csv
 .venv/
 .claude/
+frontend/node_modules/
+frontend/dist/

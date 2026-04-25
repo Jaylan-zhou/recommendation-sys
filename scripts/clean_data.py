@@ -57,11 +57,85 @@ def parse_tags(tags: List[str]) -> Dict:
 
 
 def clean_jd(raw_jd: str) -> str:
-    """将 JD 列表字段拼接为纯文本，清理多余空白。"""
+    """将 JD 列表字段按段落结构重组，过滤无关段落，保留职责和要求部分。"""
     items = parse_list_field(raw_jd)
-    text = " ".join(items)
-    # 将多个空白(空格、\xa0)压缩为单个空格
-    text = re.sub(r"[\s\xa0]+", " ", text).strip()
+
+    # 段落标题关键词
+    duty_headers = ["岗位职责", "工作职责", "职位描述", "岗位描述", "工作内容"]
+    req_headers = ["任职要求", "岗位要求", "职位要求", "任职资格", "任职条件",
+                   "岗位资格", "职位资格", "资格要求", "要求"]
+    skip_headers = [
+        "薪酬福利", "薪资待遇", "福利待遇", "员工福利", "薪资",
+        "工作地址", "公司地址", "上班地址", "地址",
+        "联系方式", "联系电话", "简历投递",
+        "说明", "备注", "温馨提示",
+        "晋升机制", "晋升通道", "发展路径", "职业发展",
+        "上班时间", "工作时间",
+    ]
+
+    def match_header(text, keywords):
+        stripped = text.strip()
+        for kw in keywords:
+            if stripped == kw or stripped == kw + "：" or stripped == kw + ":":
+                return True
+            if stripped.startswith(kw) and len(stripped) <= len(kw) + 5:
+                return True
+        return False
+
+    # 将 items 按段落类型分组，连续相同类型的条目归入同一组
+    groups = []  # [(section_type, [items])]
+    current_type = "unknown"
+    current_items = []
+
+    for item in items:
+        stripped = item.strip()
+        if not stripped:
+            continue
+
+        if match_header(stripped, skip_headers):
+            if current_items:
+                groups.append((current_type, current_items))
+                current_items = []
+            current_type = "skip"
+            continue
+        if match_header(stripped, duty_headers):
+            if current_items:
+                groups.append((current_type, current_items))
+                current_items = []
+            current_type = "duty"
+            continue
+        if match_header(stripped, req_headers):
+            if current_items:
+                groups.append((current_type, current_items))
+                current_items = []
+            current_type = "requirement"
+            continue
+
+        if current_type == "skip":
+            continue
+        current_items.append(stripped)
+
+    if current_items:
+        groups.append((current_type, current_items))
+
+    # 只保留职责和要求段落
+    kept_groups = [items_list for stype, items_list in groups
+                   if stype in ("duty", "requirement", "unknown")]
+
+    if not kept_groups:
+        kept_groups = [items_list for _, items_list in groups]
+
+    # 段落内条目用空格连接，段落间用双换行分隔
+    section_texts = []
+    for items_list in kept_groups:
+        section_texts.append(" ".join(items_list))
+
+    text = "\n\n".join(section_texts)
+    # 先清理每行内部的空白，保留段落间的 \n\n 分隔
+    lines = text.split("\n")
+    lines = [re.sub(r"[ \t\xa0]+", " ", line).strip() for line in lines]
+    text = "\n".join(lines)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text
 
 

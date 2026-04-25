@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 # 将项目根目录加入 path，以便导入 app 模块
@@ -20,6 +21,11 @@ from app.database import get_connection, insert_document, insert_segments
 from app.embedding import encode
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+
+def clean_chunk(text: str) -> str:
+    """去除分片头部残留的标点和空白。"""
+    return re.sub(r'^[\s。；，、：！？\n]+', '', text).strip()
 
 
 def build_name(record: dict) -> str:
@@ -70,6 +76,9 @@ def main():
         chunks = splitter.split_text(rec["job_description"])
         if not chunks:
             chunks = [rec["job_description"]]
+        # 清理分片头部残留的标点和空白
+        chunks = [clean_chunk(c) for c in chunks]
+        chunks = [c for c in chunks if len(c) >= 10]
         doc_infos.append((name, summary, chunks))
 
     # 阶段2：批量编码所有摘要
